@@ -102,7 +102,7 @@ contains
         is_reset = .false.
         if (present(reset)) is_reset = reset
         call self%evaluate()
-        new = self%bit
+        allocate (new, source=self%bit)
         do i = 1, size(self%c%order)
             id = self%c%order(i)
             associate (n => self%c%nodes(id))

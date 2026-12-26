@@ -1099,7 +1099,7 @@ contains
             j = c%memories(m)%writer
             if (j /= 0) call visit(j)
         end do
-        c%order = order(:found)
+        allocate (c%order, source=order(:found))
 
     contains
 

@@ -13,6 +13,8 @@ module forthdl_fortran
     private
     public :: write_fortran
 
+    integer, parameter :: least_work = 6 ! operations worth a branch, measured with fortcpu
+
 contains
 
     subroutine write_fortran(c, file, pause)
@@ -20,6 +22,7 @@ contains
         character(len=*), intent(in) :: file
         character(len=*), intent(in), optional :: pause  ! an output with 1 bit
         character(len=:), allocatable :: name
+        integer, allocatable :: arm(:)
         integer :: u, i, m
 
         if (c%error_count > 0) error stop 'FortHDL: the circuit has errors'
@@ -87,9 +90,8 @@ contains
                 ', '//trim(c%memories(m)%name)//')')
         end do
         call put(u, '        do i__ = 1, cycles__')
-        do i = 1, size(c%order)
-            call put_value(u, c, c%order(i))
-        end do
+        call find_arms(c, arm)
+        call put_arm(u, c, arm, 0)
         call put_clock_edge(u, c)
         if (present(pause)) call put(u, '            if ('//pause//' /= 0) exit')
         call put(u, '        end do')
@@ -112,6 +114,84 @@ contains
 
         is_state = is_stored(n%op) .or. n%op == op_input .or. n%op == op_output
     end function is_state
+
+    ! What only one value of a selection needs is computed only when it is selected.
+    ! Selection s has the arms 2*s - 1 and 2*s, and arm(i) is the innermost one that
+    ! contains all uses of node i, 0 if there is none.
+    subroutine find_arms(c, arm)
+        type(circuit), intent(in) :: c
+        integer, allocatable, intent(out) :: arm(:)
+        integer :: depth(0:2*c%count), work(0:2*c%count)
+        integer :: i, k, id, from, use
+
+        allocate (arm(c%count), source=-1)
+        depth = 0
+        do i = 1, size(c%order)
+            id = c%order(i)
+            if (.not. is_stored(c%nodes(id)%op)) cycle
+            arm(id) = 0
+            arm(c%nodes(id)%arg(1)) = 0
+        end do
+        do i = size(c%order), 1, -1
+            id = c%order(i)
+            arm(id) = max(arm(id), 0)
+            if (is_stored(c%nodes(id)%op)) cycle
+            depth(2*id - 1:2*id) = depth(arm(id)) + 1
+            do k = 1, 4
+                from = c%nodes(id)%arg(k)
+                if (from == 0) cycle
+                use = arm(id)
+                if (c%nodes(id)%op == op_select .and. k > 1) use = 2*id + k - 3
+                if (arm(from) == -1) arm(from) = use
+                do while (arm(from) /= use)
+                    if (depth(use) > depth(arm(from))) then
+                        use = arm((use + 1)/2)
+                    else
+                        arm(from) = arm((arm(from) + 1)/2)
+                    end if
+                end do
+            end do
+        end do
+
+        ! A branch costs more than a few operations.
+        work = 0
+        do i = 1, size(c%order)
+            k = arm(c%order(i))
+            do while (k /= 0)
+                work(k) = work(k) + 1
+                k = arm((k + 1)/2)
+            end do
+        end do
+        do i = size(c%order), 1, -1
+            id = c%order(i)
+            do while (arm(id) /= 0)
+                if (work(arm(id)) >= least_work) exit
+                arm(id) = arm((arm(id) + 1)/2)
+            end do
+        end do
+    end subroutine find_arms
+
+    recursive subroutine put_arm(u, c, arm, number)
+        integer, intent(in) :: u, arm(:), number
+        type(circuit), intent(in) :: c
+        integer :: i, id
+
+        do i = 1, size(c%order)
+            id = c%order(i)
+            if (arm(id) /= number) cycle
+            if (.not. any(arm == 2*id - 1 .or. arm == 2*id)) then
+                call put_value(u, c, id)
+                cycle
+            end if
+            call put(u, '            if ('//ref(c, c%nodes(id)%arg(1))//' /= 0) then')
+            call put_arm(u, c, arm, 2*id - 1)
+            call put(u, '            '//ref(c, id)//' = '//ref(c, c%nodes(id)%arg(2)))
+            call put(u, '            else')
+            call put_arm(u, c, arm, 2*id)
+            call put(u, '            '//ref(c, id)//' = '//ref(c, c%nodes(id)%arg(3)))
+            call put(u, '            end if')
+        end do
+    end subroutine put_arm
 
     ! Every value is kept with zeros above its width.
     subroutine put_value(u, c, id)

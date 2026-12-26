@@ -95,13 +95,13 @@ errors.
 `write_fortran` writes a module whose `NAME_run(state, cycles)` executes whole cycles in
 one loop, without events. It needs a compiler option for integers that wrap around
 (`-fwrapv` in gfortran and Flang). On an AMD Ryzen 9 5950X the processor fortcpu runs at
-34 MHz, against 16 MHz with Verilator 5.041 on the exported Verilog. The `interpreter`
+54 MHz, against 16 MHz with Verilator 5.041 on the exported Verilog. The `interpreter`
 needs no compilation, computes bit by bit and is the reference for tests.
 
 ## Tests
 
 `fpm test` needs `iverilog`. It compares every operation with independent arithmetic,
-provokes 38 mistakes, and compares 40 random circuits over 120 cycles between the
+provokes 39 mistakes, and compares 40 random circuits over 120 cycles between the
 interpreter, the generated Fortran and the Verilog.
 
 The [design document](doc/design.md) gives the reasons and the limits. FortHDL is

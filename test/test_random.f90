@@ -12,7 +12,7 @@ program test_random
     type(interpreter) :: sim
     character(len=:), allocatable :: folder, compiler
     character(len=16) :: digits(cycles, outputs, circuits)
-    integer :: i, k, n, u
+    integer :: i, k, n, u, names = 0
 
     folder = environment('TMPDIR', '/tmp')//'/forthdl_random'
     compiler = environment('FC', 'gfortran')
@@ -63,10 +63,10 @@ contains
         integer, intent(in) :: n
         type(circuit), intent(out) :: c
         integer, parameter :: registers = 4, operations = 60
-        type(signal) :: pool(inputs + registers + operations + 2)
+        type(signal) :: pool(inputs + registers + 2*operations + 2)
         type(register) :: r(registers)
         type(memory) :: m
-        integer :: count, k, w
+        integer :: count, k
 
         call begin_circuit(circuit_name(n))
         do k = 1, inputs
@@ -81,9 +81,13 @@ contains
         pool(count - 1) = m%read_sync('q', of_width(pool(:count - 2), 4))
         pool(count) = m%read(of_width(pool(:count - 2), 4))
         do k = 1, operations
-            w = random_width()
-            pool(count + 1) = operation(pool(:count), w)
-            count = count + 1
+            if (mod(k, 6) == 0) then
+                call select_large(pool(:count), pool(count + 1), pool(count + 2))
+                count = count + 2
+            else
+                pool(count + 1) = operation(pool(:count), random_width())
+                count = count + 1
+            end if
         end do
         do k = 1, registers
             r(k)%next = of_width(pool(:count), width(r(k)))
@@ -96,6 +100,27 @@ contains
         call output(port('o', outputs), shifted(pool(1), n))
         call end_circuit(c)
     end subroutine build
+
+    ! A selection between longer computations, and a value from inside one of them, which
+    ! others can then use when it is not selected.
+    subroutine select_large(pool, selected, inner)
+        type(signal), intent(in) :: pool(:)
+        type(signal), intent(out) :: selected, inner
+        integer, parameter :: steps = 8
+        type(signal) :: a(steps), b(steps)
+        integer :: k
+
+        a(1) = of_width(pool, 64)
+        b(1) = of_width(pool, 64)
+        do k = 2, steps
+            a(k) = operation([pool, a(:k - 1), a(k - 1), a(k - 1)], 64)
+            a(k) = a(k - 1) + of_width(a(k:k), 64)
+            b(k) = operation([pool, b(:k - 1), b(k - 1), b(k - 1)], 64)
+            b(k) = b(k - 1) .neqv. of_width(b(k:k), 64)
+        end do
+        selected = merge(a(steps), b(steps), of_width(pool, 1))
+        inner = a(2 + int(below(int(steps - 1, int64))))
+    end subroutine select_large
 
     ! Shift amounts around the width, which random circuits hardly reach.
     type(signal) function shifted(a, n) result(r)
@@ -165,7 +190,8 @@ contains
         case (16)
             r = extend(signed(a), 64)
         case (17)
-            r = named('named_'//trim(text(size(pool))), a + 1)
+            names = names + 1
+            r = named('named_'//trim(text(names)), a + 1)
         case (18)
             r = signed(a) >= signed(b)
         case default
