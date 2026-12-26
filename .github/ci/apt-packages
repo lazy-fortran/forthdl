@@ -1,0 +1,2 @@
+# Runs the exported Verilog in the tests
+iverilog

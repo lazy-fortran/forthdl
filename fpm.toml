@@ -1,0 +1,16 @@
+name = "forthdl"
+version = "0.1.0"
+license = "MIT"
+author = "Christopher Albert"
+copyright = "Copyright 2026, Christopher Albert and the Lazy Fortran project"
+description = "Hardware described in standard Fortran: checked, simulated, exported as Verilog"
+
+[build]
+auto-executables = true
+auto-tests = true
+auto-examples = true
+
+[fortran]
+implicit-typing = false
+implicit-external = false
+source-form = "free"
