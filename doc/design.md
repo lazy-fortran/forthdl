@@ -28,6 +28,10 @@ Copies and function results own nothing and need no cleanup.
 and names the rest. The interpreter, `write_fortran` and `write_verilog` each walk once
 through this list.
 
+The generated Fortran keeps registers in local variables and evaluates all values in one
+pass. What only one side of a `merge` needs is computed inside an `if` when it takes at
+least 6 operations. For fortcpu this raised the speed from 34 to 54 MHz.
+
 ## Decisions
 
 - **At most 64 bits.** Every value is one integer in the simulation. Wider values are
