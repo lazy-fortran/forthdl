@@ -95,7 +95,7 @@ errors.
 `write_fortran` writes a module whose `NAME_run(state, cycles)` executes whole cycles in
 one loop, without events. It needs a compiler option for integers that wrap around
 (`-fwrapv` in gfortran and Flang). On an AMD Ryzen 9 5950X the processor fortcpu runs at
-54 MHz, against 16 MHz with Verilator 5.041 on the exported Verilog. The `interpreter`
+50 MHz, against 14 MHz with Verilator 5.041 on the exported Verilog. The `interpreter`
 needs no compilation, computes bit by bit and is the reference for tests.
 
 ## Tests
