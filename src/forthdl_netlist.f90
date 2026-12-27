@@ -282,7 +282,7 @@ contains
                 call fail('register '//trim(now%nodes(i)%name)//' has no next value')
         end do
         call move_names(now)
-        call sort_nodes(now)
+        call sort_nodes()
         if (now%error_count == 0) call name_nodes(now)
         c = now
         is_open = .false.
@@ -420,7 +420,7 @@ contains
             call fail('assignment to a wire or register that was not created')
             return
         end if
-        call drive(target, constant(value, now%nodes(target%id)%width))
+        call drive(target, constant(value, (now%nodes(target%id)%width)))
     end subroutine drive_integer
 
     subroutine signal_of_register(a, b)
@@ -1077,29 +1077,28 @@ contains
 
     ! Arguments before results. A register and a synchronous read give a stored value,
     ! so what they take is no argument in this sense, and any other cycle is an error.
-    subroutine sort_nodes(c)
-        type(circuit), intent(inout) :: c
-        integer :: state(c%count), path(c%count), order(c%count)
+    subroutine sort_nodes()
+        integer :: state(now%count), path(now%count), order(now%count)
         integer :: i, j, m, found, depth, done
 
         state = 0
         found = 0
         depth = 0
-        do i = 1, c%count
-            if (any(c%nodes(i)%op == [op_input, op_output])) call visit(i)
+        do i = 1, now%count
+            if (any(now%nodes(i)%op == [op_input, op_output])) call visit(i)
         end do
         ! The inputs of what is stored come later, and they can make more live.
         done = 0
         do while (done < found)
             done = done + 1
             i = order(done)
-            if (is_stored(c%nodes(i)%op)) call visit(c%nodes(i)%arg(1))
-            m = c%nodes(i)%memory
+            if (is_stored(now%nodes(i)%op)) call visit(now%nodes(i)%arg(1))
+            m = now%nodes(i)%memory
             if (m == 0) cycle
-            j = c%memories(m)%writer
+            j = now%memories(m)%writer
             if (j /= 0) call visit(j)
         end do
-        allocate (c%order, source=order(:found))
+        allocate (now%order, source=order(:found))
 
     contains
 
@@ -1116,9 +1115,9 @@ contains
             state(id) = 1
             depth = depth + 1
             path(depth) = id
-            if (.not. is_stored(c%nodes(id)%op)) then
+            if (.not. is_stored(now%nodes(id)%op)) then
                 do k = 1, 4
-                    call visit(c%nodes(id)%arg(k))
+                    call visit(now%nodes(id)%arg(k))
                 end do
             end if
             depth = depth - 1
@@ -1135,8 +1134,8 @@ contains
             s = ''
             start = findloc(path(:depth), id, 1)
             do k = depth, start, -1
-                if (c%nodes(path(k))%name /= '') &
-                    s = s//trim(c%nodes(path(k))%name)//' -> '
+                if (now%nodes(path(k))%name /= '') &
+                    s = s//trim(now%nodes(path(k))%name)//' -> '
             end do
             k = index(s, ' -> ')
             call fail('combinational loop: '//s//s(:k - 1))
