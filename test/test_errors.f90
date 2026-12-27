@@ -1,6 +1,5 @@
 ! Each mistake must be reported once, with a message that names the signals.
 program test_errors
-    use, intrinsic :: iso_fortran_env, only: int64
     use forthdl
     implicit none
 
